@@ -14,6 +14,7 @@
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,300,0,0" />
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="./app-config.js"></script>
+    <script src="./device-push.js"></script>
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
         window.OneSignalDeferred = window.OneSignalDeferred || [];
@@ -22,6 +23,7 @@
                 const config = await PAWConfig.get();
                 await OneSignal.init({
                     appId: config.oneSignalAppId,
+                    autoResubscribe: false,
                     notifyButton: { enable: false }
                 });
             } catch (error) {
@@ -2194,15 +2196,13 @@
         // ================= 開啟通知管理引擎 (OneSignal v16) =================
         async function getPersonalPushState(OneSignal) {
             const config = await PAWConfig.get();
-            if (!config.personalReminderTag || !config.cardholderReminderTag || config.personalReminderTag === config.cardholderReminderTag) {
-                throw new Error('通知分流設定尚未更新，請更新 GAS 後重新開啟');
-            }
-            const tags = OneSignal.User.getTags() || {};
-            const isCardholder = Object.prototype.hasOwnProperty.call(tags, config.cardholderReminderTag);
+            const device=await PAWDevicePush.state(OneSignal,'personal');
+            PAWDevicePush.showDevice(device,document.getElementById('push-status-text'));
             return {
                 config,
-                isCardholder,
-                enabled: Boolean(OneSignal.User.PushSubscription.optedIn && !isCardholder && tags[config.personalReminderTag] === 'enabled')
+                device,
+                isCardholder:false,
+                enabled: Boolean(OneSignal.User.PushSubscription.optedIn && device.approved && device.active)
             };
         }
 
@@ -2252,7 +2252,7 @@
             }
         }
 
-        // 3. 只切換個人提醒標記，不以全域 optOut 影響附卡提醒。
+        // 3. 只切換本機白名單綁定，不以全域 optOut 影響其他用途。
         function handlePushToggle(checkbox) {
             const isChecked = checkbox.checked;
             checkbox.disabled = true;
@@ -2268,11 +2268,11 @@
                         if (!OneSignal.User.PushSubscription.optedIn) throw new Error('尚未取得通知權限，請允許瀏覽器通知後再試');
                         // 再檢查一次，避免等候權限期間另一分頁切換成附卡身分。
                         if ((await getPersonalPushState(OneSignal)).isCardholder) throw new Error('此瀏覽器已切換為附卡裝置，已停止開啟個人提醒');
-                        await OneSignal.User.addTag(state.config.personalReminderTag, 'enabled');
-                        if (!(await getPersonalPushState(OneSignal)).enabled) throw new Error('個人提醒標記未生效，請稍後重試');
-                        showCustomAlert('✅', '個人提醒已開啟', '此裝置將接收個人貸款與經費繳款提醒。');
+                        const result=await PAWDevicePush.set(OneSignal,'personal',true);
+                        PAWDevicePush.showDevice(result,document.getElementById('push-status-text'));
+                        showCustomAlert('✅', result.approved?'個人提醒已開啟':'裝置已送出登錄', result.approved?'只向此核准裝置發送個人提醒。':'請將裝置編號交給管理者，核准後才會收到私人提醒。');
                     } else {
-                        await OneSignal.User.removeTag(state.config.personalReminderTag);
+                        await PAWDevicePush.set(OneSignal,'personal',false);
                         showCustomAlert('🔕', '個人提醒已關閉', '不會影響附卡繳費提醒。');
                     }
                 } catch (error) {

@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#12121a">
     <link rel="manifest" href="cardholder-manifest.json">
     <script src="./app-config.js"></script>
+    <script src="./device-push.js"></script>
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <title>信用卡附卡明細</title>
     <style>
@@ -92,27 +93,21 @@
         const yearSelect = document.getElementById('selected-year');
         const monthSelect = document.getElementById('selected-month');
         const applyButton = document.getElementById('apply-button');
-        let cardholderReminderTag = '';
-        let personalReminderTag = '';
         let oneSignalInstance = null;
         let oneSignalInitError = '';
+        let cardholderPushPassword = '';
         const oneSignalReady = new Promise(resolve => {
             window.OneSignalDeferred = window.OneSignalDeferred || [];
             window.OneSignalDeferred.push(async function (OneSignal) {
                 try {
                     const config = await PAWConfig.get();
-                    cardholderReminderTag = config.cardholderReminderTag;
-                    personalReminderTag = config.personalReminderTag;
-                    if (!personalReminderTag || !cardholderReminderTag || personalReminderTag === cardholderReminderTag) {
-                        throw new Error('通知分流設定尚未更新，請更新 GAS 後重新開啟');
-                    }
                     await OneSignal.init({
                         appId: config.oneSignalAppId,
+                        autoResubscribe: false,
                         notifyButton: { enable: false },
                         serviceWorkerPath: config.cardholderWorkerPath,
                         serviceWorkerParam: { scope: config.cardholderWorkerScope }
                     });
-                    await registerCardholderAudience(OneSignal);
                     oneSignalInstance = OneSignal;
                     OneSignal.User.PushSubscription.addEventListener('change', refreshCardholderReminderUI);
                 } catch (error) {
@@ -122,13 +117,6 @@
                 resolve(oneSignalInstance);
             });
         });
-
-        async function registerCardholderAudience(OneSignal) {
-            // 同一瀏覽器開過兩個介面時，以附卡身分優先，避免收到私人經費提醒。
-            await OneSignal.User.removeTag(personalReminderTag);
-            const tags = OneSignal.User.getTags() || {};
-            await OneSignal.User.addTag(cardholderReminderTag, tags[cardholderReminderTag] === 'enabled' ? 'enabled' : 'disabled');
-        }
 
         function escapeHtml(value) {
             return String(value ?? '').replace(/[&<>'"]/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' })[char]);
@@ -251,9 +239,12 @@
                 setCardholderReminderUI({ supported: false, message: '此瀏覽器或目前的使用模式不支援推播通知。' });
                 return;
             }
-            const tags = OneSignal.User.getTags() || {};
-            const enabled = Boolean(OneSignal.User.PushSubscription.optedIn && tags[cardholderReminderTag] === 'enabled');
-            setCardholderReminderUI({ enabled });
+            try {
+                const state=await PAWDevicePush.state(OneSignal,'cardholder');
+                PAWDevicePush.showDevice(state,document.getElementById('cardholder-push-note'));
+                const enabled=Boolean(OneSignal.User.PushSubscription.optedIn && state.approved && state.active);
+                setCardholderReminderUI({enabled,message:state.registered&&!state.approved?'裝置已登錄，待管理者核准後才會收到附卡通知。':''});
+            } catch(error){setCardholderReminderUI({supported:true,message:error.message||'無法讀取裝置設定'});}
         }
 
         async function toggleCardholderReminder() {
@@ -263,15 +254,15 @@
                 const OneSignal = await oneSignalReady;
                 if (!OneSignal || !OneSignal.Notifications.isPushSupported()) throw new Error('此裝置不支援推播通知');
 
-                const tags = OneSignal.User.getTags() || {};
-                const isEnabled = Boolean(OneSignal.User.PushSubscription.optedIn && tags[cardholderReminderTag] === 'enabled');
-                await registerCardholderAudience(OneSignal);
+                const state=await PAWDevicePush.state(OneSignal,'cardholder');
+                const isEnabled=Boolean(OneSignal.User.PushSubscription.optedIn && state.registered && state.active);
                 if (isEnabled) {
-                    await OneSignal.User.addTag(cardholderReminderTag, 'disabled');
+                    await PAWDevicePush.set(OneSignal,'cardholder',false);
                 } else {
+                    if(!state.registered && !cardholderPushPassword){lockApp();throw new Error('新通知裝置請重新輸入附卡密碼後，再點開啟提醒。');}
                     if (!OneSignal.User.PushSubscription.optedIn) await OneSignal.User.PushSubscription.optIn();
                     if (!OneSignal.User.PushSubscription.optedIn) throw new Error('尚未取得通知權限，請在瀏覽器提示中選擇允許');
-                    await OneSignal.User.addTag(cardholderReminderTag, 'enabled');
+                    await PAWDevicePush.set(OneSignal,'cardholder',true,cardholderPushPassword);
                 }
             } catch (error) {
                 setCardholderReminderUI({
@@ -302,6 +293,7 @@
                     return;
                 }
                 sessionStorage.setItem('paw-cardholder-unlocked', 'true');
+                cardholderPushPassword=input.value;
                 document.getElementById('app-lock').style.display = 'none';
                 input.value = '';
                 loadDetails();
@@ -314,6 +306,7 @@
         }
 
         function lockApp() {
+            cardholderPushPassword='';
             sessionStorage.removeItem('paw-cardholder-unlocked');
             document.getElementById('app-password').value = '';
             document.getElementById('lock-error').textContent = '';
