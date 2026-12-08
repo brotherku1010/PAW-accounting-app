@@ -1136,19 +1136,27 @@
                 <input id="credit-card-month" type="month" onchange="changeCreditCardMonth(this.value)">
             </div>
             <p id="credit-card-cutoff-status" role="status" style="margin:0 0 16px; font-size:13px; color:var(--text-muted);">
-                選擇個別銀行就能設定結帳截止日。
+                選擇個別銀行就能設定結帳月份和日期。
             </p>
             <div id="credit-card-cutoff-editor" hidden>
                 <form onsubmit="event.preventDefault(); saveCreditCardBillingSettings();" style="margin-bottom:18px;">
+                    <div class="form-group">
+                        <label for="credit-card-cutoff-month-offset">截止月份</label>
+                        <select id="credit-card-cutoff-month-offset" aria-describedby="credit-card-cutoff-rule" required disabled>
+                            <option value="">請選擇截止月份</option>
+                            <option value="0">帳單當月</option>
+                            <option value="1">帳單次月</option>
+                        </select>
+                    </div>
                     <div class="form-group">
                         <label for="credit-card-cutoff">銀行結帳截止日</label>
                         <input id="credit-card-cutoff" type="number" min="1" max="31" step="1" inputmode="numeric" required
                             aria-describedby="credit-card-cutoff-status credit-card-cutoff-rule" disabled>
                     </div>
                     <p id="credit-card-cutoff-rule" style="margin:0 0 12px; font-size:13px; color:var(--text-muted);">
-                        截止日當天的刷卡算本期，隔天起算下一期。
+                        以 11 月帳單為例，選「帳單當月」會在 11 月截止，選「帳單次月」會在 12 月截止。截止日當天的刷卡算本期。
                     </p>
-                    <button id="credit-card-cutoff-save" type="submit" class="submit-btn" style="margin:0;" disabled>儲存此銀行截止日</button>
+                    <button id="credit-card-cutoff-save" type="submit" class="submit-btn" style="margin:0;" disabled>儲存此銀行結帳設定</button>
                 </form>
             </div>
             <div id="credit-card-summary"></div>
@@ -3664,9 +3672,8 @@
         let creditCardKnownBanks = [];
         let creditCardRequest = 0;
         let cachedCreditCardSummary = null;
-        let creditCardCutoffDay = null;
+        let creditCardCutoffRule = null;
         let creditCardCutoffBank = null;
-        let creditCardCutoffInherited = false;
         let creditCardCutoffSaving = false;
         let creditCardEditRequest = 0;
         const UNASSIGNED_CREDIT_BANK = '__unassigned__';
@@ -3698,28 +3705,33 @@
             })[char]);
         }
 
+        function describeCreditCardCutoff(rule) {
+            return `帳單${rule.cutoffMonthOffset === 1 ? '次月' : '當月'} ${rule.cutoffDay} 日截止`;
+        }
+
         function renderCreditCardCutoffControls() {
             const bank = creditCardSelectedBank;
             const canEdit = bank && bank !== UNASSIGNED_CREDIT_BANK;
             const ready = canEdit && creditCardCutoffBank === bank;
             const input = document.getElementById('credit-card-cutoff');
+            const monthSelect = document.getElementById('credit-card-cutoff-month-offset');
             const status = document.getElementById('credit-card-cutoff-status');
             document.getElementById('credit-card-cutoff-editor').hidden = !canEdit;
             document.getElementById('credit-card-cutoff-save').disabled = !ready || creditCardCutoffSaving;
             input.disabled = !ready || creditCardCutoffSaving;
-            input.value = ready ? creditCardCutoffDay : '';
+            monthSelect.disabled = input.disabled;
+            input.value = ready && creditCardCutoffRule ? creditCardCutoffRule.cutoffDay : '';
+            monthSelect.value = ready && creditCardCutoffRule ? String(creditCardCutoffRule.cutoffMonthOffset) : '';
             if (bank === UNASSIGNED_CREDIT_BANK) {
-                status.textContent = creditCardCutoffDay
-                    ? `未指定銀行的交易沿用每月 ${creditCardCutoffDay} 日的預設截止日。`
-                    : '未指定銀行的交易沿用預設截止日。';
+                status.textContent = '顯示未指定銀行的舊紀錄。';
             } else if (!bank) {
-                status.textContent = '各銀行按自己的截止日計算。選擇個別銀行即可設定。';
+                status.textContent = '各銀行獨立歸期。選擇個別銀行即可設定結帳月份和日期。';
             } else if (!ready) {
-                status.textContent = `正在讀取${bank}的截止日…`;
+                status.textContent = `正在讀取${bank}的結帳設定…`;
             } else {
-                status.textContent = creditCardCutoffInherited
-                    ? `${bank}目前沿用預設截止日 ${creditCardCutoffDay} 日，可另行設定。`
-                    : `${bank}目前的結帳截止日為每月 ${creditCardCutoffDay} 日。`;
+                status.textContent = creditCardCutoffRule
+                    ? `${bank}於${describeCreditCardCutoff(creditCardCutoffRule)}。`
+                    : `${bank}尚未設定結帳日，暫按刷卡月份顯示。`;
             }
         }
 
@@ -3730,7 +3742,7 @@
             if (!container || !summary || !monthInput) return;
             const request = ++creditCardRequest;
             const bank = creditCardSelectedBank;
-            creditCardCutoffDay = null;
+            creditCardCutoffRule = null;
             creditCardCutoffBank = null;
             renderCreditCardCutoffControls();
             container.innerHTML = '<div class="placeholder-box">⏳ 載入信用卡消費中...</div>';
@@ -3753,24 +3765,26 @@
                     creditCardSelectedMonth = result.selectedMonth || months[0] || new Date().toISOString().slice(0, 7);
                 }
                 cachedCreditCardSummary = result.summary || null;
-                const cutoffDay = Number(result.cutoffDay);
-                creditCardCutoffDay = Number.isInteger(cutoffDay) && cutoffDay >= 1 && cutoffDay <= 31 ? cutoffDay : null;
-                creditCardCutoffInherited = result.cutoffInherited === true;
-                if (bank && bank !== UNASSIGNED_CREDIT_BANK && creditCardCutoffDay &&
-                    Object.hasOwn(result.bankCutoffs || {}, bank)) {
-                    creditCardCutoffBank = bank;
+                const bankCutoffs = result.bankCutoffs || {};
+                if (bank && bank !== UNASSIGNED_CREDIT_BANK && Object.hasOwn(bankCutoffs, bank)) {
+                    const rule = bankCutoffs[bank];
+                    if (rule === null || (Number.isInteger(rule?.cutoffDay) && rule.cutoffDay >= 1 && rule.cutoffDay <= 31 &&
+                        [0, 1].includes(rule.cutoffMonthOffset))) {
+                        creditCardCutoffBank = bank;
+                        creditCardCutoffRule = rule;
+                    }
                 }
                 monthInput.value = creditCardSelectedMonth;
                 renderCreditCardCutoffControls();
                 if (bank && bank !== UNASSIGNED_CREDIT_BANK && !creditCardCutoffBank) {
-                    document.getElementById('credit-card-cutoff-status').textContent = '銀行截止日暫時無法設定。';
+                    document.getElementById('credit-card-cutoff-status').textContent = '暫時無法取得此銀行的結帳設定。';
                 }
                 renderCreditCardRecords();
             } catch (error) {
                 if (request !== creditCardRequest) return;
                 container.innerHTML = `<div class="placeholder-box" style="color:#ff7675;">❌ 無法讀取信用卡消費：${escapeHtml(error.message)}</div>`;
                 if (bank && bank !== UNASSIGNED_CREDIT_BANK) {
-                    document.getElementById('credit-card-cutoff-status').textContent = '未能讀取銀行截止日，請重新選擇銀行。';
+                    document.getElementById('credit-card-cutoff-status').textContent = '未能讀取銀行結帳設定，請重新選擇銀行。';
                 }
             }
         }
@@ -3789,13 +3803,20 @@
             const bank = creditCardSelectedBank;
             if (creditCardCutoffSaving || !bank || bank === UNASSIGNED_CREDIT_BANK || creditCardCutoffBank !== bank) return;
             const cutoffInput = document.getElementById('credit-card-cutoff');
+            const monthSelect = document.getElementById('credit-card-cutoff-month-offset');
             const cutoffDay = Number(cutoffInput.value);
+            if (monthSelect.value !== '0' && monthSelect.value !== '1') {
+                showCustomAlert('⚠️', '請確認截止月份', '請選擇帳單當月或帳單次月。');
+                return;
+            }
+            const cutoffMonthOffset = Number(monthSelect.value);
             if (!Number.isInteger(cutoffDay) || cutoffDay < 1 || cutoffDay > 31) {
                 showCustomAlert('⚠️', '請確認截止日', '請輸入 1 到 31 的整數。');
                 return;
             }
             creditCardCutoffSaving = true;
             cutoffInput.disabled = true;
+            monthSelect.disabled = true;
             document.getElementById('credit-card-cutoff-save').disabled = true;
             try {
                 const response = await PAWConfig.fetch(CREDIT_CARD_API_URL, {
@@ -3803,19 +3824,21 @@
                     body: JSON.stringify({
                         action: 'updateCreditCardBillingSettings',
                         bank,
-                        cutoffDay
+                        cutoffDay,
+                        cutoffMonthOffset
                     })
                 });
                 const result = await response.json();
                 if (!result.success) throw new Error(result.message || '儲存失敗');
                 await loadCreditCardRecords();
-                showCustomAlert('✅', '銀行結帳日已儲存', `${bank}每月 ${cutoffDay} 日為截止日，當天刷卡算本期。`);
+                showCustomAlert('✅', '銀行結帳設定已儲存', `${bank}於${describeCreditCardCutoff({ cutoffDay, cutoffMonthOffset })}，當天刷卡算本期。`);
             } catch (error) {
                 showCustomAlert('❌', '儲存失敗', error.message);
             } finally {
                 creditCardCutoffSaving = false;
                 const ready = creditCardCutoffBank && creditCardCutoffBank === creditCardSelectedBank;
                 cutoffInput.disabled = !ready;
+                monthSelect.disabled = !ready;
                 document.getElementById('credit-card-cutoff-save').disabled = !ready;
             }
         }
@@ -3841,9 +3864,9 @@
                 ['本期待繳金額', stats.bankOutstanding]
             ];
             const cutoffLabel = !creditCardSelectedBank
-                ? '各銀行依各自的截止日歸期'
-                : creditCardCutoffDay
-                    ? `每月 ${creditCardCutoffDay} 日截止（含當天）`
+                ? '各銀行依各自的結帳月份和日期歸期'
+                : creditCardCutoffRule
+                    ? `${describeCreditCardCutoff(creditCardCutoffRule)}（含當天）`
                     : '';
 
             summary.innerHTML = `
