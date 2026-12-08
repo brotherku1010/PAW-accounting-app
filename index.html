@@ -14,6 +14,7 @@
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,300,0,0" />
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="./app-config.js"></script>
+    <script src="./account-settings.js"></script>
     <script src="./device-push.js"></script>
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
@@ -254,6 +255,100 @@
 
         .fab:active {
             transform: scale(0.9) rotate(15deg);
+        }
+
+        .account-settings-toolbar, .account-settings-tabs, .credit-card-settings-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .account-settings-toolbar {
+            justify-content: space-between;
+            flex-wrap: wrap;
+        }
+
+        .account-settings-toolbar button, .credit-card-setting-row button, #credit-card-setting-cancel {
+            border: 1px solid var(--card-border);
+            background: var(--card-bg);
+            color: var(--text-main);
+            border-radius: 10px;
+            padding: 9px 12px;
+            font: inherit;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .account-settings-tabs button[aria-pressed="true"] {
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        #account-settings-refresh {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        #account-settings-refresh .material-symbols-outlined {
+            font-size: 18px;
+        }
+
+        .account-settings-status {
+            color: var(--text-muted);
+            font-size: 13px;
+            margin: 10px 0 16px;
+        }
+
+        .credit-card-setting-row, .credit-card-settings-box {
+            border: 1px solid var(--card-border);
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+
+        .credit-card-setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            overflow-wrap: anywhere;
+        }
+
+        .credit-card-setting-row small {
+            display: block;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .credit-card-settings-box h3 {
+            margin: 0 0 16px;
+            font-size: 16px;
+            color: #d6a5ff;
+        }
+
+        .form-group .credit-card-setting-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .credit-card-setting-checkbox input[type="checkbox"] {
+            width: auto;
+            accent-color: var(--primary);
+        }
+
+        .credit-card-settings-actions .submit-btn {
+            flex: 1;
+            width: auto;
+            margin: 0;
+        }
+
+        #page-wallet-manage button:disabled {
+            opacity: .55;
+            cursor: wait;
         }
 
         /* 2. 左下角：設定選單容器 */
@@ -813,9 +908,18 @@
                             <option value="正卡刷卡">正卡刷卡</option>
                             <option value="副卡刷卡">副卡刷卡</option>
                             <option value="副卡收款">副卡收款（父母匯款）</option>
-                            <option value="正卡繳費">正卡繳費（繳給國泰）</option>
-                            <option value="副卡繳費">副卡繳費（繳給國泰）</option>
+                            <option value="正卡繳費">正卡繳費（繳給銀行）</option>
+                            <option value="副卡繳費">副卡繳費（繳給銀行）</option>
                         </select>
+                    </div>
+
+                    <div id="fg-record-credit-card" class="form-group" style="display:none;">
+                        <label for="form-credit-card">信用卡</label>
+                        <select id="form-credit-card" aria-describedby="form-credit-card-status" onchange="renderRecordCreditCards(PAWSettings.peek())">
+                            <option value="">請選擇信用卡</option>
+                        </select>
+                        <div id="form-credit-card-status" role="status" style="font-size:12px; color:var(--text-muted); margin-top:6px;"></div>
+                        <button id="form-credit-card-retry" type="button" onclick="loadRecordCreditCards()" hidden>重新載入</button>
                     </div>
 
                     <div id="fg-category" class="form-group" style="display: block;">
@@ -834,7 +938,7 @@
                     <div id="fg-billPeriod" class="form-group" style="display: none;">
                         <label>歸屬帳單期</label>
                         <input id="form-billPeriod" type="month">
-                        <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">副卡收款與繳給國泰時請選擇要對應的帳單期；刷卡消費則依截止日自動歸類。</div>
+                        <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">副卡收款和卡費請選擇對應帳單期。刷卡消費依截止日自動歸類。</div>
                     </div>
 
                     <div id="fg-paymentType" class="form-group" style="display: block;">
@@ -890,7 +994,7 @@
 
                 <div style="font-size:12px; color:var(--text-muted); margin:12px 0;">
                     <span id="wallet-options-status" role="status" aria-live="polite">錢包清單尚未載入。</span>
-                    <button type="button" onclick="loadWalletOptions()" style="margin-left:8px; cursor:pointer;">重新讀取錢包</button>
+                    <button type="button" onclick="loadWalletOptions({ refresh: true })" style="margin-left:8px; cursor:pointer;">重新讀取錢包</button>
                 </div>
                 <button id="btn-submit" class="submit-btn" onclick="submitRecord()">花錢咯~</button>
             </div>
@@ -990,13 +1094,20 @@
                 <h2>信用卡消費</h2>
             </div>
 
+            <div class="form-group">
+                <label for="credit-card-bank">帳單銀行</label>
+                <select id="credit-card-bank" onchange="changeCreditCardBank(this.value)">
+                    <option value="">所有銀行</option>
+                    <option value="__unassigned__">未指定銀行</option>
+                </select>
+            </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px;">
                 <div class="form-group" style="margin:0;">
                     <label for="credit-card-month">查看帳單期</label>
                     <input id="credit-card-month" type="month" onchange="changeCreditCardMonth(this.value)">
                 </div>
                 <div class="form-group" style="margin:0;">
-                    <label for="credit-card-cutoff">結帳截止日</label>
+                    <label for="credit-card-cutoff">共用結帳截止日</label>
                     <input id="credit-card-cutoff" type="number" min="1" max="31" inputmode="numeric" placeholder="例如 27">
                 </div>
             </div>
@@ -1015,10 +1126,15 @@
                         style="border:0; background:transparent; color:var(--text-muted); font-size:26px; cursor:pointer;">×</button>
                 </div>
                 <input id="credit-card-edit-id" type="hidden">
+                <div class="form-group">
+                    <label for="credit-card-edit-card">信用卡</label>
+                    <select id="credit-card-edit-card" aria-describedby="credit-card-edit-status"><option value="">未指定銀行</option></select>
+                    <div id="credit-card-edit-status" role="status" style="font-size:12px; color:var(--text-muted); margin-top:6px;"></div>
+                </div>
                 <div class="form-group"><label for="credit-card-edit-date">日期</label><input id="credit-card-edit-date" type="date"></div>
                 <div class="form-group"><label for="credit-card-edit-amount">金額</label><input id="credit-card-edit-amount" type="number" min="1" step="1"></div>
                 <div class="form-group"><label for="credit-card-edit-note">備註</label><input id="credit-card-edit-note" type="text" maxlength="200"></div>
-                <div style="font-size:12px; color:var(--text-muted); margin:-4px 0 16px;">此處僅能修改日期、金額、備註；正卡保留原五大預算分類，副卡保留「信用消費(副卡)」。</div>
+                <div style="font-size:12px; color:var(--text-muted); margin:-4px 0 16px;">可為舊消費補登同類型的卡片。原帳目分類會保留。</div>
                 <button class="submit-btn" onclick="saveCreditCardRecord()">儲存變更</button>
             </div>
         </div>
@@ -1048,7 +1164,7 @@
         <div id="page-wallet-manage" class="page">
             <div class="page-header">
                 <div class="back-btn" onclick="switchPage('page-home')">❮</div>
-                <h2>管理錢包</h2>
+                <h2>管理錢包與信用卡</h2>
                 <div id="btn-toggle-wallet-edit"
                     style="margin-left:auto; font-size:22px; cursor:pointer; color: var(--text-muted);"
                     onclick="toggleWalletEditMode()">
@@ -1056,6 +1172,18 @@
                 </div>
             </div>
 
+            <div class="account-settings-toolbar">
+                <div class="account-settings-tabs" role="group" aria-label="設定類型">
+                    <button type="button" id="account-tab-wallets" aria-pressed="true" onclick="switchAccountSettingsTab('wallets')">錢包</button>
+                    <button type="button" id="account-tab-cards" aria-pressed="false" onclick="switchAccountSettingsTab('cards')">信用卡</button>
+                </div>
+                <button type="button" id="account-settings-refresh" onclick="refreshAccountSettings()">
+                    <span class="material-symbols-outlined" aria-hidden="true">refresh</span>更新資料
+                </button>
+            </div>
+            <p id="account-settings-status" class="account-settings-status" aria-live="polite"></p>
+
+            <section id="account-settings-wallets" aria-label="錢包設定">
             <div id="wallet-manage-container" style="margin-bottom: 25px; min-height: 100px;">
                 <div class="placeholder-box">等待載入錢包資料...</div>
             </div>
@@ -1073,6 +1201,37 @@
                         style="background: var(--primary); color: white; border: none; padding: 0 20px; border-radius: 12px; font-weight: bold; cursor: pointer; transition: 0.2s; box-shadow: 0 4px 15px var(--primary-glow);">新增</button>
                 </div>
             </div>
+            </section>
+
+            <section id="account-settings-cards" aria-label="信用卡設定" hidden>
+                <div id="credit-card-settings-list" aria-live="polite"></div>
+                <form id="credit-card-settings-form" class="credit-card-settings-box" onsubmit="saveCreditCardSetting(event)">
+                    <h3 id="credit-card-settings-form-title">新增信用卡</h3>
+                    <input id="credit-card-setting-id" type="hidden">
+                    <div class="form-group">
+                        <label for="credit-card-setting-bank">發卡銀行</label>
+                        <input type="text" id="credit-card-setting-bank" maxlength="50" placeholder="例：國泰世華" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="credit-card-setting-name">卡片名稱</label>
+                        <input type="text" id="credit-card-setting-name" maxlength="50" placeholder="例：CUBE 卡" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="credit-card-setting-role">卡片類型</label>
+                        <select id="credit-card-setting-role" onchange="updateCreditCardShareOption()"><option value="main">主卡</option><option value="supplementary">副卡</option></select>
+                    </div>
+                    <div id="credit-card-setting-share" class="form-group" hidden>
+                        <label class="credit-card-setting-checkbox">
+                            <input id="credit-card-setting-public" type="checkbox">
+                            這張卡的資料可在附卡頁顯示
+                        </label>
+                    </div>
+                    <div class="credit-card-settings-actions">
+                        <button type="button" id="credit-card-setting-cancel" onclick="resetCreditCardSettingForm()" hidden>取消編輯</button>
+                        <button type="submit" id="credit-card-setting-save" class="submit-btn">新增信用卡</button>
+                    </div>
+                </form>
+            </section>
         </div>
         <div id="page-remind-manage" class="page">
             <div class="page-header">
@@ -1181,6 +1340,7 @@
         window.addEventListener('load', async () => {
             initializeLandscapePhotoMode(); // 橫放手機時顯示背景照片投影模式
             updateMonthDisplay();// 1. 初始化前端的年月份顯示 (預設為今天所在的當月)
+            loadWalletOptions(); // 共用設定快取；僅此裝置第一次開啟時抓取清單。
             spawnRandomPic();// 2. 召喚雲端隨機圖片
             // 開機時自動套用上次記憶的標籤與眼睛狀態
             if (currentHomeTab === 'category') document.getElementById('tab-home-cat').classList.add('active');
@@ -1203,6 +1363,7 @@
 
                     // 瞬間沖刷主畫面屏幕，完美秒秀出正確的項目分類與我的錢包金額！
                     refreshHomeScreenUI();
+                    if (document.getElementById('page-wallet-manage').classList.contains('active')) renderWalletManageHTML();
                 } else {
                     if (contentArea) {
                         contentArea.innerHTML = `<div style="text-align:center; font-size:13px; color:var(--red); padding:30px 10px;">❌ 同步失敗：${result.message}</div>`;
@@ -1377,7 +1538,7 @@
             if (pageId === 'page-details') loadDetails('支出');
             // C. 前往圖表
             if (pageId === 'page-chart') loadChartData();
-            // 每次開始記帳都重新讀取，包含其他裝置或直接在 Sheet 修改的錢包。
+            // 使用目前的設定快取填入記帳選單。
             if (pageId === 'page-add') loadWalletOptions();
 
             // D. 前往原始資料
@@ -1423,6 +1584,7 @@
                     editBtn.innerHTML = '<span class="material-symbols-outlined">edit</span>';
                 }
                 loadWalletManage();
+                switchAccountSettingsTab('wallets');
             }
             if (pageId === 'page-remind-manage') {
                 // 每次進入提醒頁面，重置表單欄位並抓取最新清單
@@ -1431,6 +1593,170 @@
                 document.getElementById('input-remind-amount').value = "";
                 loadRemindList();
                 checkPushStatus(); // 抓取清單
+            }
+        }
+
+        let creditCardSettingBusy = false;
+        window.PAWSettings?.subscribe(settings => {
+            const cardSection = document.getElementById('account-settings-cards');
+            if (settings && !cardSection.hidden) renderCreditCardSettings(settings.cards);
+        });
+
+        function switchAccountSettingsTab(tab) {
+            const showCards = tab === 'cards';
+            document.getElementById('account-settings-cards').hidden = !showCards;
+            document.getElementById('account-settings-wallets').hidden = showCards;
+            document.getElementById('account-tab-wallets').setAttribute('aria-pressed', String(!showCards));
+            document.getElementById('account-tab-cards').setAttribute('aria-pressed', String(showCards));
+            document.getElementById('btn-toggle-wallet-edit').hidden = showCards;
+            if (showCards) loadCreditCardSettings();
+        }
+
+        function setAccountSettingsStatus(message) {
+            document.getElementById('account-settings-status').textContent = message;
+        }
+
+        async function refreshAccountSettings() {
+            const button = document.getElementById('account-settings-refresh');
+            if (button.disabled || creditCardSettingBusy) return;
+            button.disabled = true;
+            setAccountSettingsStatus('正在更新錢包與信用卡設定…');
+            try {
+                await PAWSettings.get({ refresh: true });
+                await loadWalletManage();
+                setAccountSettingsStatus('錢包與信用卡設定已更新。');
+            } catch (error) {
+                setAccountSettingsStatus('更新失敗，保留目前設定。' + (error.message || ''));
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function loadCreditCardSettings() {
+            const list = document.getElementById('credit-card-settings-list');
+            if (!window.PAWSettings?.peek()) list.textContent = '正在讀取信用卡設定…';
+            try {
+                renderCreditCardSettings((await PAWSettings.get()).cards);
+            } catch (error) {
+                list.textContent = '無法讀取信用卡設定，請按「更新資料」再試。';
+            }
+        }
+
+        function renderCreditCardSettings(cards) {
+            const list = document.getElementById('credit-card-settings-list');
+            list.replaceChildren();
+            if (!cards.length) {
+                const empty = document.createElement('div');
+                empty.className = 'placeholder-box';
+                empty.textContent = '尚未設定信用卡。';
+                list.appendChild(empty);
+                return;
+            }
+            for (const card of cards) {
+                const row = document.createElement('div');
+                row.className = 'credit-card-setting-row';
+                const details = document.createElement('div');
+                const name = document.createElement('strong');
+                name.textContent = card.name;
+                const bankAndRole = document.createElement('small');
+                const roleLabel = card.role === 'supplementary'
+                    ? (card.showInCardholder ? '副卡 · 附卡頁可見' : '副卡 · 僅主介面')
+                    : '主卡';
+                bankAndRole.textContent = `${card.bank} · ${roleLabel}`;
+                details.append(name, bankAndRole);
+                const actions = document.createElement('div');
+                actions.className = 'credit-card-settings-actions';
+                const edit = document.createElement('button');
+                edit.type = 'button';
+                edit.textContent = '編輯';
+                edit.onclick = () => editCreditCardSetting(card);
+                const archive = document.createElement('button');
+                archive.type = 'button';
+                archive.textContent = '停用';
+                archive.onclick = () => showConfirmModal('停用信用卡', `停用「${card.name}」後，新記帳將不再提供此選項，既有帳單仍可查看。`, async () => {
+                    if (await changeCreditCardSetting({ action: 'deleteCreditCardSetting', id: card.id })) {
+                        if (document.getElementById('credit-card-setting-id').value === card.id) resetCreditCardSettingForm();
+                    }
+                });
+                actions.append(edit, archive);
+                row.append(details, actions);
+                list.appendChild(row);
+            }
+        }
+
+        function setCreditCardSettingEditMode(editing) {
+            document.getElementById('credit-card-settings-form-title').textContent = editing ? '編輯信用卡' : '新增信用卡';
+            document.getElementById('credit-card-setting-save').textContent = editing ? '儲存信用卡' : '新增信用卡';
+            document.getElementById('credit-card-setting-cancel').hidden = !editing;
+        }
+
+        function updateCreditCardShareOption() {
+            const supplementary = document.getElementById('credit-card-setting-role').value === 'supplementary';
+            document.getElementById('credit-card-setting-share').hidden = !supplementary;
+            if (!supplementary) document.getElementById('credit-card-setting-public').checked = false;
+        }
+
+        function resetCreditCardSettingForm() {
+            document.getElementById('credit-card-settings-form').reset();
+            document.getElementById('credit-card-setting-id').value = '';
+            setCreditCardSettingEditMode(false);
+            updateCreditCardShareOption();
+        }
+
+        function editCreditCardSetting(card) {
+            if (creditCardSettingBusy) return;
+            document.getElementById('credit-card-setting-id').value = card.id;
+            document.getElementById('credit-card-setting-bank').value = card.bank;
+            document.getElementById('credit-card-setting-name').value = card.name;
+            document.getElementById('credit-card-setting-role').value = card.role;
+            document.getElementById('credit-card-setting-public').checked = card.showInCardholder === true;
+            updateCreditCardShareOption();
+            setCreditCardSettingEditMode(true);
+            document.getElementById('credit-card-setting-name').focus();
+        }
+
+        async function saveCreditCardSetting(event) {
+            event.preventDefault();
+            const id = document.getElementById('credit-card-setting-id').value;
+            const bank = document.getElementById('credit-card-setting-bank').value.trim();
+            const name = document.getElementById('credit-card-setting-name').value.trim();
+            const role = document.getElementById('credit-card-setting-role').value;
+            const showInCardholder = role === 'supplementary' && document.getElementById('credit-card-setting-public').checked;
+            if (!bank || !name) {
+                setAccountSettingsStatus('請輸入發卡銀行和卡片名稱。');
+                return;
+            }
+            const action = id ? 'updateCreditCardSetting' : 'addCreditCardSetting';
+            if (await changeCreditCardSetting({ action, id, bank, name, role, showInCardholder })) resetCreditCardSettingForm();
+        }
+
+        async function changeCreditCardSetting(payload) {
+            if (creditCardSettingBusy || document.getElementById('account-settings-refresh').disabled) return false;
+            creditCardSettingBusy = true;
+            const button = document.getElementById('credit-card-setting-save');
+            button.disabled = true;
+            setAccountSettingsStatus('正在儲存信用卡設定…');
+            try {
+                const response = await PAWConfig.fetch(PAWConfig.bootstrapUrl, {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                if (!response.ok || !result.success) throw new Error(result.message || '無法儲存信用卡設定');
+                try {
+                    const settings = result.settings ? PAWSettings.seed(result.settings) : await PAWSettings.get({ refresh: true });
+                    renderCreditCardSettings(settings.cards);
+                    setAccountSettingsStatus(result.message || '信用卡設定已更新。');
+                } catch (error) {
+                    setAccountSettingsStatus('已儲存信用卡設定，請按「更新資料」重新同步清單。');
+                }
+                return true;
+            } catch (error) {
+                setAccountSettingsStatus(error.message || '無法儲存信用卡設定。');
+                return false;
+            } finally {
+                button.disabled = false;
+                creditCardSettingBusy = false;
             }
         }
 
@@ -1512,7 +1838,7 @@
 
                 const ieType = document.getElementById('form-incomeExpenseType').value;
                 // 先隱藏一般收支裡的所有細項，再依模式只顯示可調整的欄位。
-                ['fg-cardAction', 'fg-category', 'fg-billPeriod', 'fg-paymentType', 'fg-incomeAccount', 'fg-expenseAmount', 'fg-incomeAmount'].forEach(id => {
+                ['fg-cardAction', 'fg-record-credit-card', 'fg-category', 'fg-billPeriod', 'fg-paymentType', 'fg-incomeAccount', 'fg-expenseAmount', 'fg-incomeAmount'].forEach(id => {
                     document.getElementById(id).style.display = 'none';
                 });
                 const cardAction = document.getElementById('form-cardAction').value;
@@ -1531,6 +1857,7 @@
                     document.getElementById('fg-incomeAmount').style.display = 'block';
                 } else if (ieType === '信用卡') {
                     document.getElementById('fg-cardAction').style.display = 'block';
+                    if (cardAction) document.getElementById('fg-record-credit-card').style.display = 'block';
 
                     if (cardAction === '正卡刷卡') {
                         document.getElementById('fg-category').style.display = 'block';
@@ -1580,6 +1907,75 @@
             }
         }
 
+        function getCardRoleForAction(action) {
+            if (action === '正卡刷卡' || action === '正卡繳費') return 'main';
+            if (['副卡刷卡', '副卡收款', '副卡繳費'].includes(action)) return 'supplementary';
+            return '';
+        }
+
+        function createCreditCardOption(card) {
+            const role = card.role === 'main' ? '主卡' : '副卡';
+            return new Option(`${card.bank}・${card.name}（${role}）`, card.id);
+        }
+
+        function renderRecordCreditCards(settings, error = false) {
+            const select = document.getElementById('form-credit-card');
+            const status = document.getElementById('form-credit-card-status');
+            const retry = document.getElementById('form-credit-card-retry');
+            const role = getCardRoleForAction(document.getElementById('form-cardAction').value);
+            const activeCards = (settings?.cards || []).filter(card => card.active !== false);
+            const matches = activeCards.filter(card => card.role === role);
+            const previous = select.value;
+            let placeholder = '請選擇信用卡';
+            let message = '';
+            if (!settings) {
+                placeholder = error ? '無法載入卡片' : '正在載入信用卡…';
+                message = error ? '請重新載入信用卡清單。' : '';
+            } else if (!matches.length && activeCards.length) {
+                placeholder = '沒有此類型的信用卡';
+                message = '請在錢包設定的「信用卡」分頁新增對應卡片。';
+            } else if (!activeCards.length) {
+                placeholder = '未指定銀行';
+                message = '尚無信用卡設定。這筆資料會列在「未指定銀行」。';
+            } else if (matches.some(card => card.id === previous && card.role === 'supplementary' && !card.showInCardholder)) {
+                message = '這張副卡只顯示在主介面的帳單。';
+            }
+            select.replaceChildren(new Option(placeholder, ''), ...matches.map(createCreditCardOption));
+            select.value = matches.some(card => card.id === previous) ? previous : '';
+            select.disabled = !matches.length;
+            status.textContent = message;
+            retry.hidden = !error;
+        }
+
+        async function loadRecordCreditCards() {
+            const cached = PAWSettings.peek();
+            if (cached) {
+                renderRecordCreditCards(cached);
+                return;
+            }
+            renderRecordCreditCards(null);
+            try {
+                renderRecordCreditCards(await PAWSettings.get());
+            } catch (error) {
+                renderRecordCreditCards(null, true);
+            }
+        }
+
+        function readRecordCreditCard(action) {
+            const settings = PAWSettings.peek();
+            if (!settings) throw new Error('請先載入信用卡設定。');
+            const cards = settings.cards.filter(card => card.active !== false);
+            if (!cards.length) return '';
+            const id = document.getElementById('form-credit-card').value;
+            const role = getCardRoleForAction(action);
+            if (!cards.some(card => card.id === id && card.role === role)) {
+                throw new Error(cards.some(card => card.role === role)
+                    ? '請選擇這筆交易要歸屬的信用卡。'
+                    : '請在錢包設定新增對應類型的信用卡。');
+            }
+            return id;
+        }
+
         function configureCreditCardAction() {
             const action = document.getElementById('form-cardAction').value;
             const category = document.getElementById('form-category');
@@ -1613,6 +2009,7 @@
                 billPeriod.value = '';
             }
             updateFormVisibility();
+            if (action) loadRecordCreditCards();
         }
 
         // 3.將資料打包並送出給 GAS
@@ -1644,6 +2041,13 @@
 
                 if (!payload.date) return alert("請選擇日期！");
                 if (inputMode === '信用卡' && !payload.cardAction) return alert("請選擇信用卡動作！");
+                if (payload.cardAction) {
+                    try {
+                        payload.creditCardId = readRecordCreditCard(payload.cardAction);
+                    } catch (error) {
+                        return alert(error.message);
+                    }
+                }
                 if (payload.cardAction === '正卡刷卡') {
                     payload.incomeExpenseType = '支出';
                     document.getElementById('form-paymentType').value = '信用卡(正)';
@@ -1703,6 +2107,7 @@
                         document.getElementById('form-incomeAmount').value = '';
                         document.getElementById('form-transferAmount').value = '';
                         document.getElementById('form-note').value = '';
+                        document.getElementById('form-credit-card').value = '';
 
                         // ★ 關鍵修正 2：返回首頁並立即重新拉取最新的雲端試算表更新數值
                         switchPage('page-home');
@@ -1730,6 +2135,7 @@
                 document.getElementById('btn-transfer').classList.add('active');
                 document.getElementById('btn-general').classList.remove('active');
                 document.getElementById('form-billPeriod').value = '';
+                document.getElementById('form-credit-card').value = '';
             }
 
             // 呼叫原本的隱藏/顯示邏輯
@@ -1759,6 +2165,7 @@
             if (type !== '信用卡') {
                 document.getElementById('form-cardAction').value = '';
                 document.getElementById('form-billPeriod').value = '';
+                document.getElementById('form-credit-card').value = '';
                 setPaymentTypeOptions(false);
                 restrictCategoryToBudgetCategories();
             }
@@ -1997,36 +2404,48 @@
             document.getElementById('wallet-options-status').textContent = walletOptionsState === 'loading'
                 ? '正在同步「我的錢包」…'
                 : walletOptionsState === 'error' ? '錢包讀取失敗，請重新讀取後再記帳。'
-                : available ? `已同步 ${names.length} 個錢包。` : '目前沒有可用錢包，請先到「管理錢包」新增。';
+                : available ? `${names.length} 個可用錢包` : '目前沒有可用錢包，請先到「管理錢包」新增。';
         }
 
-        async function loadWalletOptions() {
-            const request = ++walletOptionsRequest;
-            walletOptionsState = 'loading';
+        function applyWalletSettings(settings) {
+            cachedManageWallets = settings?.wallets || [];
+            walletOptionsState = settings ? 'ready' : 'idle';
             renderWalletOptions();
-            const API_URL = PAWConfig.bootstrapUrl;
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 20000);
-            try {
-                const response = await PAWConfig.fetch(API_URL + '?action=getWalletsManage', {
-                    cache: 'no-store', signal: controller.signal
-                });
-                if (!response.ok) throw new Error('錢包清單連線失敗');
-                const result = await response.json();
-                if (!result.success || !Array.isArray(result.data)) throw new Error(result.message || '錢包清單格式錯誤');
-                if (request !== walletOptionsRequest) return false;
-                cachedManageWallets = result.data;
-                walletOptionsState = 'ready';
+        }
+
+        window.PAWSettings?.subscribe(settings => {
+            applyWalletSettings(settings);
+            if (settings && document.getElementById('page-wallet-manage').classList.contains('active')) renderWalletManageHTML();
+        });
+
+        async function loadWalletOptions({ refresh = false } = {}) {
+            const request = ++walletOptionsRequest;
+            const cached = PAWSettings.peek();
+            if (cached) {
+                applyWalletSettings(cached);
+                if (!refresh) return true;
+            } else {
+                walletOptionsState = 'loading';
                 renderWalletOptions();
+            }
+
+            try {
+                const settings = await PAWSettings.get({ refresh });
+                if (request !== walletOptionsRequest) return false;
+                applyWalletSettings(settings);
                 return true;
             } catch (error) {
                 if (request !== walletOptionsRequest) return false;
-                walletOptionsState = 'error';
-                renderWalletOptions();
+                const current = PAWSettings.peek();
+                if (current) {
+                    applyWalletSettings(current);
+                    document.getElementById('wallet-options-status').textContent = '更新失敗，目前使用上次儲存的錢包設定。';
+                } else {
+                    walletOptionsState = 'error';
+                    renderWalletOptions();
+                }
                 console.error('錢包清單讀取失敗', error);
                 return false;
-            } finally {
-                clearTimeout(timeout);
             }
         }
 
@@ -2063,18 +2482,15 @@
         document.getElementById('form-paymentType').addEventListener('change', event => {
             if (getWalletOptionNames().includes(event.target.value)) lastSelectedPaymentWallet = event.target.value;
         });
-        document.addEventListener('visibilitychange', () => {
-            if (!document.hidden && document.getElementById('page-add').classList.contains('active')) loadWalletOptions();
-        });
-
-        // 2. 讀取錢包資料，同時更新全部記帳選單。
+        // 2. 載入共用設定，同時更新全部記帳選單。
         async function loadWalletManage() {
             const container = document.getElementById('wallet-manage-container');
-            container.innerHTML = `<div class="placeholder-box">⏳ ${getRandomNonsense()}</div>`;
+            if (!PAWSettings.peek()) container.innerHTML = '<div class="placeholder-box">正在載入錢包…</div>';
             if (await loadWalletOptions()) {
                 renderWalletManageHTML();
             } else {
-                container.innerHTML = `<div class="placeholder-box" style="color:#ff7675;">❌ 讀取失敗，請重新進入管理錢包再試。</div>`;
+                if (walletOptionsState === 'ready') renderWalletManageHTML();
+                else if (walletOptionsState === 'error') container.innerHTML = '<div class="placeholder-box" style="color:#ff7675;">讀取失敗，請更新資料再試。</div>';
             }
         }
 
@@ -2088,21 +2504,40 @@
 
             let html = '';
             cachedManageWallets.forEach(wallet => {
+                const balance = cachedReportData?.wallets?.find(item => item.name.trim() === wallet.name)?.balance;
                 html += `
             <div style="background: var(--card-bg); border: 1px solid var(--card-border); padding: 15px 20px; border-radius: 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
                 <div style="display: flex; align-items: center; gap: 12px;">
                     <span class="material-symbols-outlined" style="color: #3498db; background: rgba(52, 152, 219, 0.1); padding: 8px; border-radius: 10px;">account_balance</span>
                     <div>
-                        <div style="font-weight: bold; color: white; font-size: 16px;">${wallet.name}</div>
-                        <div style="font-size: 12px; color: var(--text-muted); font-family: monospace;">目前餘額: $${wallet.balance}</div>
+                        <div style="font-weight: bold; color: white; font-size: 16px;">${escapeHtml(wallet.name)}</div>
+                        <div style="font-size: 12px; color: var(--text-muted); font-family: monospace;">餘額 ${balance == null ? '—' : '$' + escapeHtml(balance)}</div>
                     </div>
                 </div>
-                <div onclick="executeDeleteWallet(${wallet.row}, '${wallet.name}')" style="display: ${isWalletEditMode ? 'flex' : 'none'}; width: 40px; height: 40px; background: rgba(255, 118, 117, 0.15); border-radius: 10px; justify-content: center; align-items: center; color: #ff7675; cursor: pointer; border: 1px solid rgba(255, 118, 117, 0.3);">
+                <button type="button" data-wallet-row="${wallet.row}" aria-label="刪除 ${escapeHtml(wallet.name)}" style="display: ${isWalletEditMode ? 'flex' : 'none'}; width: 40px; height: 40px; background: rgba(255, 118, 117, 0.15); border-radius: 10px; justify-content: center; align-items: center; color: #ff7675; cursor: pointer; border: 1px solid rgba(255, 118, 117, 0.3);">
                     <span class="material-symbols-outlined">delete</span>
-                </div>
+                </button>
             </div>`;
             });
             container.innerHTML = html;
+            container.querySelectorAll('[data-wallet-row]').forEach(button => {
+                const wallet = cachedManageWallets.find(item => item.row === Number(button.dataset.walletRow));
+                button.addEventListener('click', () => executeDeleteWallet(wallet.row, wallet.name));
+            });
+        }
+
+        async function updateWalletSettingsAfterWrite(result) {
+            isReportDataDirty = true;
+            if (result.settings) {
+                try {
+                    PAWSettings.seed(result.settings);
+                    return true;
+                } catch (error) {
+                    console.warn('錢包寫入後的設定回應無法套用', error);
+                }
+            }
+            PAWSettings.invalidate();
+            return loadWalletOptions({ refresh: true });
         }
 
         // 4. 新增錢包
@@ -2141,10 +2576,8 @@
 
                 if (result.success) {
                     inputObj.value = "";
-                    isReportDataDirty = true;
-                    // 💡 視窗 2：跳出最後的成功結果視窗 (此時按鈕已恢復，可正常點擊關閉)
-                    loadWalletManage();
-                    showCustomAlert("✅", "開戶成功", result.message);
+                    const updated = await updateWalletSettingsAfterWrite(result);
+                    showCustomAlert("✅", "開戶成功", updated ? result.message : '錢包已新增，請按「更新資料」重新載入清單。');
                 } else {
                     showCustomAlert("❌", "新增失敗", result.message);
                 }
@@ -2180,10 +2613,8 @@
                     alertButtons.forEach(btn => btn.style.display = '');
 
                     if (result.success) {
-                        isReportDataDirty = true;
-                        // 💡 視窗 2：跳出最後的單一成功視窗
-                        loadWalletManage();
-                        showCustomAlert("✅", "註銷成功", result.message);
+                        const updated = await updateWalletSettingsAfterWrite(result);
+                        showCustomAlert("✅", "註銷成功", updated ? result.message : '錢包已註銷，請按「更新資料」重新載入清單。');
                     } else {
                         showCustomAlert("❌", "刪除失敗", result.message);
                     }
@@ -3191,8 +3622,34 @@
         const CREDIT_CARD_API_URL = PAWConfig.bootstrapUrl;
         let cachedCreditCardRecords = [];
         let creditCardSelectedMonth = "";
+        let creditCardSelectedBank = "";
+        let creditCardKnownBanks = [];
+        let creditCardRequest = 0;
         let cachedCreditCardSummary = null;
         let creditCardCutoffDay = 27;
+        let creditCardEditRequest = 0;
+        const UNASSIGNED_CREDIT_BANK = '__unassigned__';
+
+        function renderCreditCardBankOptions(settings) {
+            const select = document.getElementById('credit-card-bank');
+            const banks = new Set(creditCardKnownBanks);
+            for (const card of settings?.cards || []) {
+                if (card.bank) banks.add(card.bank);
+            }
+            if (creditCardSelectedBank && creditCardSelectedBank !== UNASSIGNED_CREDIT_BANK) {
+                banks.add(creditCardSelectedBank);
+            }
+            const items = Array.from(banks).sort((a, b) => a.localeCompare(b, 'zh-TW'));
+            select.replaceChildren(new Option('所有銀行', ''),
+                ...items.map(bank => new Option(bank, bank)),
+                new Option('未指定銀行', UNASSIGNED_CREDIT_BANK));
+            select.value = creditCardSelectedBank;
+        }
+
+        window.PAWSettings?.subscribe(settings => {
+            renderRecordCreditCards(settings);
+            renderCreditCardBankOptions(settings);
+        });
 
         function escapeHtml(value) {
             return String(value ?? '').replace(/[&<>'"]/g, char => ({
@@ -3206,16 +3663,22 @@
             const monthInput = document.getElementById('credit-card-month');
             const cutoffInput = document.getElementById('credit-card-cutoff');
             if (!container || !summary || !monthInput) return;
+            const request = ++creditCardRequest;
             container.innerHTML = '<div class="placeholder-box">⏳ 載入信用卡消費中...</div>';
             summary.innerHTML = '';
 
             try {
-                const requestMonth = creditCardSelectedMonth ? `&month=${encodeURIComponent(creditCardSelectedMonth)}` : '';
-                const response = await PAWConfig.fetch(`${CREDIT_CARD_API_URL}?action=getCreditCardRecords${requestMonth}`);
+                const query = new URLSearchParams({ action: 'getCreditCardRecords' });
+                if (creditCardSelectedMonth) query.set('month', creditCardSelectedMonth);
+                if (creditCardSelectedBank) query.set('bank', creditCardSelectedBank);
+                const response = await PAWConfig.fetch(`${CREDIT_CARD_API_URL}?${query}`);
                 const result = await response.json();
+                if (request !== creditCardRequest) return;
                 if (!result.success) throw new Error(result.message || '讀取失敗');
 
                 cachedCreditCardRecords = result.data || [];
+                creditCardKnownBanks = result.banks || [];
+                renderCreditCardBankOptions(PAWSettings.peek());
                 const months = result.months || [];
                 if (!creditCardSelectedMonth || !months.includes(creditCardSelectedMonth)) {
                     creditCardSelectedMonth = result.selectedMonth || months[0] || new Date().toISOString().slice(0, 7);
@@ -3226,8 +3689,14 @@
                 if (cutoffInput) cutoffInput.value = creditCardCutoffDay;
                 renderCreditCardRecords();
             } catch (error) {
+                if (request !== creditCardRequest) return;
                 container.innerHTML = `<div class="placeholder-box" style="color:#ff7675;">❌ 無法讀取信用卡消費：${escapeHtml(error.message)}</div>`;
             }
+        }
+
+        function changeCreditCardBank(bank) {
+            creditCardSelectedBank = bank;
+            loadCreditCardRecords();
         }
 
         function changeCreditCardMonth(month) {
@@ -3275,13 +3744,13 @@
                 ['本期刷卡總額', stats.totalCharge],
                 ['副卡本期已收款', stats.secondaryReceived],
                 ['副卡累計待收', stats.secondaryOutstanding],
-                ['本期繳給國泰', stats.bankPaid],
+                ['本期已繳給銀行', stats.bankPaid],
                 ['本期待繳金額', stats.bankOutstanding]
             ];
 
             summary.innerHTML = `
                 <div class="balance-card" style="margin-bottom:18px; padding:18px 20px; text-align:left;">
-                    <div class="title">${escapeHtml(creditCardSelectedMonth || '本期')} 信用卡帳單摘要</div>
+                    <div class="title">${escapeHtml(creditCardSelectedMonth || '本期')} ${escapeHtml(document.getElementById('credit-card-bank').selectedOptions[0]?.text || '所有銀行')}帳單摘要</div>
                     <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; margin-top:12px;">
                         ${summaryItems.map(([label, value]) => `
                             <div style="background:rgba(0,0,0,.16); border-radius:10px; padding:10px 8px;">
@@ -3293,7 +3762,7 @@
                 </div>`;
 
             if (!records.length) {
-                container.innerHTML = '<div class="placeholder-box">這個月份沒有信用卡消費資料。</div>';
+                container.innerHTML = '<div class="placeholder-box">這一期沒有符合條件的刷卡明細。</div>';
                 return;
             }
 
@@ -3304,27 +3773,55 @@
                             <div style="color:#d6a5ff; font-size:13px; font-family:monospace;">${escapeHtml(record.date)}</div>
                             <div style="font-size:16px; font-weight:700; margin-top:5px; word-break:break-word;">${escapeHtml(record.note || '未填寫備註')}</div>
                             <div style="font-size:12px; color:var(--text-muted); margin-top:5px;">${escapeHtml(record.cardRole || '信用卡')} · ${escapeHtml(record.category || '')}</div>
+                            <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">${escapeHtml([record.cardBank, record.cardName].filter(Boolean).join('・') || '未指定銀行')}</div>
                         </div>
                         <div style="color:#ff9d9d; font-size:19px; font-weight:700; font-family:monospace; white-space:nowrap;">$ ${Number(record.amount || 0).toLocaleString('zh-TW')}</div>
                     </div>
                     <div style="display:flex; gap:8px; margin-top:14px; justify-content:flex-end;">
-                        <button onclick="openCreditCardEdit('${escapeHtml(record.id)}')" style="border:1px solid rgba(214,165,255,.45); background:rgba(214,165,255,.12); color:#e4c5ff; border-radius:9px; padding:7px 11px; cursor:pointer;">編輯</button>
-                        <button onclick="deleteCreditCardRecord('${escapeHtml(record.id)}')" style="border:1px solid rgba(255,118,117,.45); background:rgba(255,118,117,.1); color:#ff9d9d; border-radius:9px; padding:7px 11px; cursor:pointer;">刪除</button>
+                        <button data-credit-id="${escapeHtml(record.id)}" onclick="openCreditCardEdit(this.dataset.creditId)" style="border:1px solid rgba(214,165,255,.45); background:rgba(214,165,255,.12); color:#e4c5ff; border-radius:9px; padding:7px 11px; cursor:pointer;">編輯</button>
+                        <button data-credit-id="${escapeHtml(record.id)}" onclick="deleteCreditCardRecord(this.dataset.creditId)" style="border:1px solid rgba(255,118,117,.45); background:rgba(255,118,117,.1); color:#ff9d9d; border-radius:9px; padding:7px 11px; cursor:pointer;">刪除</button>
                     </div>
                 </div>`).join('');
         }
 
-        function openCreditCardEdit(id) {
+        async function openCreditCardEdit(id) {
             const record = cachedCreditCardRecords.find(item => item.id === id);
             if (!record) return;
+            const request = ++creditCardEditRequest;
+            const select = document.getElementById('credit-card-edit-card');
+            const status = document.getElementById('credit-card-edit-status');
+            const cardId = record.creditCardId || '';
+            const existingLabel = [record.cardBank, record.cardName].filter(Boolean).join('・') || '目前的信用卡';
+            select.replaceChildren(new Option(cardId ? existingLabel : '未指定銀行', cardId));
+            select.value = cardId;
+            select.disabled = true;
+            select.dataset.originalId = cardId;
+            status.textContent = '';
             document.getElementById('credit-card-edit-id').value = record.id;
             document.getElementById('credit-card-edit-date').value = record.date;
             document.getElementById('credit-card-edit-amount').value = record.amount;
             document.getElementById('credit-card-edit-note').value = record.note || '';
             document.getElementById('credit-card-edit-modal').style.display = 'flex';
+
+            try {
+                const settings = await PAWSettings.get();
+                if (request !== creditCardEditRequest) return;
+                const role = record.cardRole === '副卡' ? 'supplementary' : 'main';
+                const cards = settings.cards.filter(card => card.active !== false && card.role === role);
+                const options = cards.map(createCreditCardOption);
+                if (!cardId) options.unshift(new Option('未指定銀行', ''));
+                if (cardId && !cards.some(card => card.id === cardId)) options.push(new Option(existingLabel, cardId));
+                select.replaceChildren(...options);
+                select.value = cardId;
+                select.disabled = options.length < 2;
+                status.textContent = cards.length ? '' : '目前沒有符合原交易類型的啟用卡片。';
+            } catch (error) {
+                if (request === creditCardEditRequest) status.textContent = '卡片清單載入失敗，儲存時會保留原卡片。';
+            }
         }
 
         function closeCreditCardEdit() {
+            creditCardEditRequest++;
             document.getElementById('credit-card-edit-modal').style.display = 'none';
         }
 
@@ -3338,9 +3835,12 @@
                 return;
             }
             try {
+                const card = document.getElementById('credit-card-edit-card');
+                const payload = { action: 'updateCreditCardRecord', id, date, amount, note };
+                if (!card.disabled && card.value !== card.dataset.originalId) payload.creditCardId = card.value;
                 const response = await PAWConfig.fetch(CREDIT_CARD_API_URL, {
                     method: 'POST',
-                    body: JSON.stringify({ action: 'updateCreditCardRecord', id, date, amount, note })
+                    body: JSON.stringify(payload)
                 });
                 const result = await response.json();
                 if (!result.success) throw new Error(result.message || '更新失敗');

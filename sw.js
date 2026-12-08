@@ -1,7 +1,8 @@
-const CACHE_NAME = 'accounting-app-v11';
+const CACHE_NAME = 'accounting-app-v12';
 const urlsToCache = [
   './index.html',
   './app-config.js',
+  './account-settings.js',
   './device-push.js',
   './manifest.json'
 ];
