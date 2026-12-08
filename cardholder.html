@@ -9,7 +9,7 @@
     <script src="./app-config.js"></script>
     <script src="./device-push.js"></script>
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-    <title>信用卡附卡明細</title>
+    <title>信用卡副卡明細</title>
     <style>
         :root { color-scheme: dark; --bg:#12121a; --card:#20202c; --line:rgba(255,255,255,.1); --muted:#aeb1bd; --accent:#d6a5ff; }
         * { box-sizing:border-box; }
@@ -56,14 +56,14 @@
 <body>
     <main>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
-            <h1>信用卡附卡明細</h1>
+            <h1>信用卡副卡明細</h1>
             <div class="header-actions">
                 <button id="cardholder-push-button" class="notify" type="button" onclick="toggleCardholderReminder()" disabled>載入提醒設定…</button>
                 <button class="logout" type="button" onclick="lockApp()">登出</button>
             </div>
         </div>
         <p class="sub">可查看指定帳單期的使用明細，並切換要查看的年份與月份。</p>
-        <p id="cardholder-push-note" class="notification-note">附卡繳費提醒會在每月 10、11、12 日各推播一次，提醒 13 日繳付前一期帳單。</p>
+        <p id="cardholder-push-note" class="notification-note">副卡繳費提醒會在每月 10、11、12 日各推播一次，提醒 13 日繳付前一期帳單。</p>
 
         <section class="controls" aria-label="年月選擇">
             <div><label for="selected-year">選擇年份</label><select id="selected-year"></select></div>
@@ -76,11 +76,11 @@
             <div class="summary-item"><div class="summary-label">本月已繳金額</div><div class="summary-value">—</div></div>
             <div class="summary-item"><div class="summary-label">本月待繳金額</div><div class="summary-value">—</div></div>
         </section>
-        <section class="table-card"><div id="details" class="message">正在載入附卡明細...</div></section>
+        <section class="table-card"><div id="details" class="message">正在載入副卡明細...</div></section>
     </main>
     <div id="app-lock">
         <div class="lock-card">
-            <h2>PAW 附卡額度</h2>
+            <h2>PAW 副卡額度</h2>
             <p>請輸入進入密碼後查看消費金額。</p>
             <input id="app-password" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" aria-label="進入密碼">
             <button onclick="unlockApp()">進入</button>
@@ -112,7 +112,7 @@
                     OneSignal.User.PushSubscription.addEventListener('change', refreshCardholderReminderUI);
                 } catch (error) {
                     oneSignalInitError = error && error.message ? error.message : '推播服務無法初始化';
-                    console.warn('附卡提醒初始化失敗：', error);
+                    console.warn('副卡提醒初始化失敗：', error);
                 }
                 resolve(oneSignalInstance);
             });
@@ -173,7 +173,7 @@
 
             if (!rows.length) {
                 details.className = 'message';
-                details.textContent = '這個月份尚無附卡消費明細。';
+                details.textContent = '這個月份尚無副卡消費明細。';
                 return;
             }
             details.className = '';
@@ -183,7 +183,7 @@
         async function loadDetails() {
             const details = document.getElementById('details');
             details.className = 'message';
-            details.textContent = '正在載入附卡明細...';
+            details.textContent = '正在載入副卡明細...';
             try {
                 const response = await PAWConfig.fetch(`${API_URL}?action=getSupplementaryCardDetails`);
                 const result = await response.json();
@@ -225,7 +225,7 @@
             button.textContent = enabled ? '繳費提醒：已開啟' : (supported ? '開啟繳費提醒' : '此裝置不支援推播');
             note.textContent = message || (enabled
                 ? '已開啟：每月 10、11、12 日各提醒一次，13 日繳付前一期帳單。'
-                : '附卡繳費提醒會在每月 10、11、12 日各推播一次，提醒 13 日繳付前一期帳單。');
+                : '副卡繳費提醒會在每月 10、11、12 日各推播一次，提醒 13 日繳付前一期帳單。');
         }
 
         async function refreshCardholderReminderUI() {
@@ -243,7 +243,7 @@
                 const state=await PAWDevicePush.state(OneSignal,'cardholder');
                 PAWDevicePush.showDevice(state,document.getElementById('cardholder-push-note'));
                 const enabled=Boolean(OneSignal.User.PushSubscription.optedIn && state.approved && state.active);
-                setCardholderReminderUI({enabled,message:state.registered&&!state.approved?'裝置已登錄，待管理者核准後才會收到附卡通知。':''});
+                setCardholderReminderUI({enabled,message:state.registered&&!state.approved?'裝置已登錄，待管理者核准後才會收到副卡通知。':''});
             } catch(error){setCardholderReminderUI({supported:true,message:error.message||'無法讀取裝置設定'});}
         }
 
@@ -259,7 +259,7 @@
                 if (isEnabled) {
                     await PAWDevicePush.set(OneSignal,'cardholder',false);
                 } else {
-                    if(!state.registered && !cardholderPushPassword){lockApp();throw new Error('新通知裝置請重新輸入附卡密碼後，再點開啟提醒。');}
+                    if(!state.registered && !cardholderPushPassword){lockApp();throw new Error('新通知裝置請重新輸入副卡密碼後，再點開啟提醒。');}
                     if (!OneSignal.User.PushSubscription.optedIn) await OneSignal.User.PushSubscription.optIn();
                     if (!OneSignal.User.PushSubscription.optedIn) throw new Error('尚未取得通知權限，請在瀏覽器提示中選擇允許');
                     await PAWDevicePush.set(OneSignal,'cardholder',true,cardholderPushPassword);

@@ -562,6 +562,30 @@
             box-shadow: 0 4px 15px var(--primary-glow);
         }
 
+        .credit-entry-types {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 2px;
+            margin-top: 8px;
+        }
+
+        .record-type-button {
+            border: 0;
+            background: transparent;
+            font-family: inherit;
+        }
+
+        .form-group .credit-fee-toggle {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .credit-fee-toggle input[type="checkbox"] {
+            width: auto;
+            accent-color: var(--primary);
+        }
+
         /* 底部儲存按鈕 */
         .submit-btn {
             width: 100%;
@@ -891,26 +915,22 @@
                 <div id="group-general" style="display: block;">
 
                     <div class="form-group">
-                        <label>記帳類型</label>
-                        <div class="toggle-group">
-                            <div class="toggle-btn active" id="btn-ie-expense" onclick="setIEType('支出')">支出</div>
-                            <div class="toggle-btn" id="btn-ie-income" onclick="setIEType('收入')">收入</div>
-                            <div class="toggle-btn" id="btn-ie-repay" onclick="setIEType('還款收入')">還款收入</div>
-                            <div class="toggle-btn" id="btn-ie-credit" onclick="setIEType('信用卡')">信用卡</div>
+                        <label id="record-type-label">記帳類型</label>
+                        <div role="group" aria-labelledby="record-type-label">
+                            <div class="toggle-group">
+                                <button type="button" class="toggle-btn record-type-button active" data-record-type="支出" aria-pressed="true" onclick="setIEType('支出')">支出</button>
+                                <button type="button" class="toggle-btn record-type-button" data-record-type="收入" aria-pressed="false" onclick="setIEType('收入')">收入</button>
+                                <button type="button" class="toggle-btn record-type-button" data-record-type="還款收入" aria-pressed="false" onclick="setIEType('還款收入')">還款收入</button>
+                            </div>
+                            <div class="toggle-group credit-entry-types">
+                                <button type="button" class="toggle-btn record-type-button" data-record-type="刷卡" aria-pressed="false" onclick="setIEType('刷卡')">刷卡</button>
+                                <button type="button" class="toggle-btn record-type-button" data-record-type="副卡收款" aria-pressed="false" onclick="setIEType('副卡收款')">副卡收款</button>
+                                <button type="button" class="toggle-btn record-type-button" data-record-type="正卡繳費" aria-pressed="false" onclick="setIEType('正卡繳費')">正卡繳費</button>
+                                <button type="button" class="toggle-btn record-type-button" data-record-type="副卡繳費" aria-pressed="false" onclick="setIEType('副卡繳費')">副卡繳費</button>
+                            </div>
                         </div>
                         <input type="hidden" id="form-incomeExpenseType" value="支出">
-                    </div>
-
-                    <div id="fg-cardAction" class="form-group" style="display: none;">
-                        <label>信用卡動作</label>
-                        <select id="form-cardAction" onchange="configureCreditCardAction()">
-                            <option value="">請選擇信用卡動作</option>
-                            <option value="正卡刷卡">正卡刷卡</option>
-                            <option value="副卡刷卡">副卡刷卡</option>
-                            <option value="副卡收款">副卡收款（父母匯款）</option>
-                            <option value="正卡繳費">正卡繳費（繳給銀行）</option>
-                            <option value="副卡繳費">副卡繳費（繳給銀行）</option>
-                        </select>
+                        <input type="hidden" id="form-cardAction" value="">
                     </div>
 
                     <div id="fg-record-credit-card" class="form-group" style="display:none;">
@@ -919,7 +939,6 @@
                             <option value="">請選擇信用卡</option>
                         </select>
                         <div id="form-credit-card-status" role="status" style="font-size:12px; color:var(--text-muted); margin-top:6px;"></div>
-                        <button id="form-credit-card-retry" type="button" onclick="loadRecordCreditCards()" hidden>重新載入</button>
                     </div>
 
                     <div id="fg-category" class="form-group" style="display: block;">
@@ -958,8 +977,19 @@
                     </div>
 
                     <div id="fg-expenseAmount" class="form-group" style="display: block;">
-                        <label>支出金額</label>
+                        <label for="form-expenseAmount" id="form-expenseAmount-label">支出金額</label>
                         <input type="number" id="form-expenseAmount" placeholder="請輸入金額">
+                    </div>
+
+                    <div id="fg-credit-fee" class="form-group" style="display: none;">
+                        <label class="credit-fee-toggle">
+                            <input type="checkbox" id="form-has-credit-fee" onchange="updateFormVisibility()">
+                            有手續費
+                        </label>
+                        <div id="fg-credit-fee-amount" style="display: none;">
+                            <label for="form-credit-fee-amount">手續費金額</label>
+                            <input type="number" id="form-credit-fee-amount" inputmode="decimal" min="0.01" step="0.01" placeholder="不含在繳費金額內">
+                        </div>
                     </div>
 
                     <div id="fg-incomeAmount" class="form-group" style="display: none;">
@@ -994,7 +1024,7 @@
 
                 <div style="font-size:12px; color:var(--text-muted); margin:12px 0;">
                     <span id="wallet-options-status" role="status" aria-live="polite">錢包清單尚未載入。</span>
-                    <button type="button" onclick="loadWalletOptions({ refresh: true })" style="margin-left:8px; cursor:pointer;">重新讀取錢包</button>
+                    <button type="button" onclick="loadWalletOptions({ refresh: true })" style="margin-left:8px; cursor:pointer;">更新錢包與信用卡</button>
                 </div>
                 <button id="btn-submit" class="submit-btn" onclick="submitRecord()">花錢咯~</button>
             </div>
@@ -1223,7 +1253,7 @@
                     <div id="credit-card-setting-share" class="form-group" hidden>
                         <label class="credit-card-setting-checkbox">
                             <input id="credit-card-setting-public" type="checkbox">
-                            這張卡的資料可在附卡頁顯示
+                            這張卡的資料可在副卡頁顯示
                         </label>
                     </div>
                     <div class="credit-card-settings-actions">
@@ -1248,7 +1278,7 @@
                         <span class="material-symbols-outlined" id="push-status-icon">notifications_off</span>
                         <span id="push-status-text">個人繳款提醒</span>
                     </div>
-                    <div style="font-size: 12px; color: var(--text-muted);">只在自己的手機開啟，接收個人貸款與經費提醒；附卡提醒請在附卡明細設定。</div>
+                    <div style="font-size: 12px; color: var(--text-muted);">只在自己的手機開啟，接收個人貸款與經費提醒。副卡提醒請到副卡明細設定。</div>
                 </div>
 
                 <label class="switch">
@@ -1660,7 +1690,7 @@
                 name.textContent = card.name;
                 const bankAndRole = document.createElement('small');
                 const roleLabel = card.role === 'supplementary'
-                    ? (card.showInCardholder ? '副卡 · 附卡頁可見' : '副卡 · 僅主介面')
+                    ? (card.showInCardholder ? '副卡 · 副卡頁可見' : '副卡 · 僅主介面')
                     : '主卡';
                 bankAndRole.textContent = `${card.bank} · ${roleLabel}`;
                 details.append(name, bankAndRole);
@@ -1838,10 +1868,13 @@
 
                 const ieType = document.getElementById('form-incomeExpenseType').value;
                 // 先隱藏一般收支裡的所有細項，再依模式只顯示可調整的欄位。
-                ['fg-cardAction', 'fg-record-credit-card', 'fg-category', 'fg-billPeriod', 'fg-paymentType', 'fg-incomeAccount', 'fg-expenseAmount', 'fg-incomeAmount'].forEach(id => {
+                ['fg-record-credit-card', 'fg-category', 'fg-billPeriod', 'fg-paymentType', 'fg-incomeAccount', 'fg-expenseAmount', 'fg-incomeAmount', 'fg-credit-fee', 'fg-credit-fee-amount'].forEach(id => {
                     document.getElementById(id).style.display = 'none';
                 });
                 const cardAction = document.getElementById('form-cardAction').value;
+                const cardPayment = isCreditCardPaymentAction(cardAction);
+                const amountLabel = document.getElementById('form-expenseAmount-label');
+                amountLabel.textContent = cardPayment ? '繳費金額' : (cardAction === '刷卡' ? '刷卡金額' : '支出金額');
 
                 // 依據收支類型顯示對應欄位
                 if (ieType === '支出') {
@@ -1856,22 +1889,24 @@
                     document.getElementById('fg-incomeAccount').style.display = 'block';
                     document.getElementById('fg-incomeAmount').style.display = 'block';
                 } else if (ieType === '信用卡') {
-                    document.getElementById('fg-cardAction').style.display = 'block';
-                    if (cardAction) document.getElementById('fg-record-credit-card').style.display = 'block';
+                    document.getElementById('fg-record-credit-card').style.display = 'block';
 
-                    if (cardAction === '正卡刷卡') {
-                        document.getElementById('fg-category').style.display = 'block';
-                        document.getElementById('fg-expenseAmount').style.display = 'block';
-                    } else if (cardAction === '副卡刷卡') {
-                        document.getElementById('fg-expenseAmount').style.display = 'block';
+                    if (cardAction === '刷卡') {
+                        const card = getSelectedRecordCreditCard();
+                        if (card) document.getElementById('fg-expenseAmount').style.display = 'block';
+                        if (card?.role === 'main') document.getElementById('fg-category').style.display = 'block';
                     } else if (cardAction === '副卡收款') {
                         document.getElementById('fg-incomeAccount').style.display = 'block';
                         document.getElementById('fg-incomeAmount').style.display = 'block';
                         document.getElementById('fg-billPeriod').style.display = 'block';
-                    } else if (cardAction === '正卡繳費' || cardAction === '副卡繳費') {
+                    } else if (cardPayment) {
                         document.getElementById('fg-paymentType').style.display = 'block';
                         document.getElementById('fg-expenseAmount').style.display = 'block';
                         document.getElementById('fg-billPeriod').style.display = 'block';
+                        document.getElementById('fg-credit-fee').style.display = 'block';
+                        if (document.getElementById('form-has-credit-fee').checked) {
+                            document.getElementById('fg-credit-fee-amount').style.display = 'block';
+                        }
                     }
                 }
             }
@@ -1907,10 +1942,22 @@
             }
         }
 
-        function getCardRoleForAction(action) {
-            if (action === '正卡刷卡' || action === '正卡繳費') return 'main';
-            if (['副卡刷卡', '副卡收款', '副卡繳費'].includes(action)) return 'supplementary';
-            return '';
+        const CREDIT_CARD_ACTIONS = ['刷卡', '副卡收款', '正卡繳費', '副卡繳費'];
+
+        function isCreditCardPaymentAction(action) {
+            return action === '正卡繳費' || action === '副卡繳費';
+        }
+
+        function getRecordCardsForAction(settings, action) {
+            const role = action === '正卡繳費' ? 'main' : 'supplementary';
+            return (settings?.cards || []).filter(card =>
+                card.active !== false && CREDIT_CARD_ACTIONS.includes(action) && (action === '刷卡' || card.role === role));
+        }
+
+        function getSelectedRecordCreditCard() {
+            const action = document.getElementById('form-cardAction').value;
+            const id = document.getElementById('form-credit-card').value;
+            return getRecordCardsForAction(window.PAWSettings?.peek(), action).find(card => card.id === id);
         }
 
         function createCreditCardOption(card) {
@@ -1921,22 +1968,17 @@
         function renderRecordCreditCards(settings, error = false) {
             const select = document.getElementById('form-credit-card');
             const status = document.getElementById('form-credit-card-status');
-            const retry = document.getElementById('form-credit-card-retry');
-            const role = getCardRoleForAction(document.getElementById('form-cardAction').value);
-            const activeCards = (settings?.cards || []).filter(card => card.active !== false);
-            const matches = activeCards.filter(card => card.role === role);
+            const action = document.getElementById('form-cardAction').value;
+            const matches = getRecordCardsForAction(settings, action);
             const previous = select.value;
             let placeholder = '請選擇信用卡';
             let message = '';
             if (!settings) {
                 placeholder = error ? '無法載入卡片' : '正在載入信用卡…';
-                message = error ? '請重新載入信用卡清單。' : '';
-            } else if (!matches.length && activeCards.length) {
+                message = error ? '請按下方「更新錢包與信用卡」再試。' : '';
+            } else if (!matches.length && action) {
                 placeholder = '沒有此類型的信用卡';
                 message = '請在錢包設定的「信用卡」分頁新增對應卡片。';
-            } else if (!activeCards.length) {
-                placeholder = '未指定銀行';
-                message = '尚無信用卡設定。這筆資料會列在「未指定銀行」。';
             } else if (matches.some(card => card.id === previous && card.role === 'supplementary' && !card.showInCardholder)) {
                 message = '這張副卡只顯示在主介面的帳單。';
             }
@@ -1944,36 +1986,17 @@
             select.value = matches.some(card => card.id === previous) ? previous : '';
             select.disabled = !matches.length;
             status.textContent = message;
-            retry.hidden = !error;
-        }
-
-        async function loadRecordCreditCards() {
-            const cached = PAWSettings.peek();
-            if (cached) {
-                renderRecordCreditCards(cached);
-                return;
-            }
-            renderRecordCreditCards(null);
-            try {
-                renderRecordCreditCards(await PAWSettings.get());
-            } catch (error) {
-                renderRecordCreditCards(null, true);
-            }
+            if (action) configureCreditCardAction();
         }
 
         function readRecordCreditCard(action) {
             const settings = PAWSettings.peek();
             if (!settings) throw new Error('請先載入信用卡設定。');
-            const cards = settings.cards.filter(card => card.active !== false);
-            if (!cards.length) return '';
-            const id = document.getElementById('form-credit-card').value;
-            const role = getCardRoleForAction(action);
-            if (!cards.some(card => card.id === id && card.role === role)) {
-                throw new Error(cards.some(card => card.role === role)
-                    ? '請選擇這筆交易要歸屬的信用卡。'
-                    : '請在錢包設定新增對應類型的信用卡。');
-            }
-            return id;
+            const card = getSelectedRecordCreditCard();
+            if (card) return card;
+            throw new Error(getRecordCardsForAction(settings, action).length
+                ? '請選擇這筆交易要歸屬的信用卡。'
+                : '請在錢包設定新增對應類型的信用卡。');
         }
 
         function configureCreditCardAction() {
@@ -1982,25 +2005,23 @@
             const paymentType = document.getElementById('form-paymentType');
             const billPeriod = document.getElementById('form-billPeriod');
 
-            if (action === '正卡刷卡') {
-                setPaymentTypeOptions(true);
-                restrictCategoryToBudgetCategories();
-                paymentType.value = '信用卡(正)';
-            } else if (action === '副卡刷卡') {
-                setPaymentTypeOptions(true);
-                restrictCategoryToBudgetCategories();
-                category.value = '信用消費(副卡)';
-                paymentType.value = '信用卡(副)';
+            restrictCategoryToBudgetCategories();
+            if (action === '刷卡') {
+                const card = getSelectedRecordCreditCard();
+                setPaymentTypeOptions(Boolean(card));
+                if (card?.role === 'main') paymentType.value = '信用卡(正)';
+                if (card?.role === 'supplementary') {
+                    category.value = '信用消費(副卡)';
+                    paymentType.value = '信用卡(副)';
+                }
             } else if (action === '副卡收款') {
                 setPaymentTypeOptions(false);
-                restrictCategoryToBudgetCategories();
                 category.value = '信用消費(副卡)';
-            } else if (action === '正卡繳費' || action === '副卡繳費') {
+            } else if (isCreditCardPaymentAction(action)) {
                 setPaymentTypeOptions(false);
-                restrictCategoryToBudgetCategories();
                 category.value = '信用卡繳款';
             } else {
-                restrictCategoryToBudgetCategories();
+                setPaymentTypeOptions(false);
             }
 
             if (['副卡收款', '正卡繳費', '副卡繳費'].includes(action)) {
@@ -2009,7 +2030,11 @@
                 billPeriod.value = '';
             }
             updateFormVisibility();
-            if (action) loadRecordCreditCards();
+        }
+
+        function resetCreditCardFee() {
+            document.getElementById('form-has-credit-fee').checked = false;
+            document.getElementById('form-credit-fee-amount').value = '';
         }
 
         // 3.將資料打包並送出給 GAS
@@ -2041,29 +2066,39 @@
 
                 if (!payload.date) return alert("請選擇日期！");
                 if (inputMode === '信用卡' && !payload.cardAction) return alert("請選擇信用卡動作！");
+                let card;
                 if (payload.cardAction) {
                     try {
-                        payload.creditCardId = readRecordCreditCard(payload.cardAction);
+                        card = readRecordCreditCard(payload.cardAction);
+                        payload.creditCardId = card.id;
                     } catch (error) {
                         return alert(error.message);
                     }
                 }
-                if (payload.cardAction === '正卡刷卡') {
+                if (payload.cardAction === '刷卡') {
                     payload.incomeExpenseType = '支出';
-                    document.getElementById('form-paymentType').value = '信用卡(正)';
-                    if (!MAIN_CARD_BUDGET_CATEGORIES.includes(document.getElementById('form-category').value)) {
-                        return alert("正卡刷卡請選擇：生活費、必要支出、儲蓄投資、娛樂或奉獻。");
+                    if (card.role === 'main') {
+                        document.getElementById('form-paymentType').value = '信用卡(正)';
+                        if (!MAIN_CARD_BUDGET_CATEGORIES.includes(document.getElementById('form-category').value)) {
+                            return alert("主卡刷卡請選擇生活費、必要支出、儲蓄投資、娛樂或奉獻。");
+                        }
+                    } else {
+                        document.getElementById('form-category').value = '信用消費(副卡)';
+                        document.getElementById('form-paymentType').value = '信用卡(副)';
                     }
-                } else if (payload.cardAction === '副卡刷卡') {
-                    payload.incomeExpenseType = '支出';
-                    document.getElementById('form-category').value = '信用消費(副卡)';
-                    document.getElementById('form-paymentType').value = '信用卡(副)';
                 } else if (payload.cardAction === '副卡收款') {
                     payload.incomeExpenseType = '還款收入';
                     document.getElementById('form-category').value = '信用消費(副卡)';
-                } else if (payload.cardAction === '正卡繳費' || payload.cardAction === '副卡繳費') {
+                } else if (isCreditCardPaymentAction(payload.cardAction)) {
                     payload.incomeExpenseType = '支出';
                     document.getElementById('form-category').value = '信用卡繳款';
+                    if (document.getElementById('form-has-credit-fee').checked) {
+                        const fee = document.getElementById('form-credit-fee-amount').value.trim();
+                        if (!/^\d+(?:\.\d{1,2})?$/.test(fee) || Number(fee) <= 0 || Number(fee) >= 1e12) {
+                            return alert('請輸入大於 0 且最多兩位小數的手續費。');
+                        }
+                        payload.feeAmount = Number(fee);
+                    }
                 }
 
                 if (['副卡收款', '正卡繳費', '副卡繳費'].includes(payload.cardAction) && !payload.billPeriod) {
@@ -2075,6 +2110,10 @@
                     payload.paymentType = document.getElementById('form-paymentType').value;
                     payload.expenseAmount = document.getElementById('form-expenseAmount').value;
                     if (!payload.expenseAmount) return alert("請輸入支出金額！");
+                    if (isCreditCardPaymentAction(payload.cardAction) &&
+                        (!Number.isFinite(Number(payload.expenseAmount)) || Number(payload.expenseAmount) <= 0)) {
+                        return alert('請輸入大於 0 的繳費金額。');
+                    }
                 } else if (payload.incomeExpenseType === '收入') {
                     payload.incomeAccount = document.getElementById('form-incomeAccount').value;
                     payload.incomeAmount = document.getElementById('form-incomeAmount').value;
@@ -2102,13 +2141,15 @@
                     // ★ 關鍵修正 1：標記報表與首頁資料全面過期，強迫系統下次重新跟雲端同步
                     isReportDataDirty = true;
 
-                    showCustomAlert("✅", "記帳成功", "是不是錢又飛走了齁！", () => {
-                        document.getElementById('form-expenseAmount').value = '';
-                        document.getElementById('form-incomeAmount').value = '';
-                        document.getElementById('form-transferAmount').value = '';
-                        document.getElementById('form-note').value = '';
-                        document.getElementById('form-credit-card').value = '';
+                    document.getElementById('form-expenseAmount').value = '';
+                    document.getElementById('form-incomeAmount').value = '';
+                    document.getElementById('form-transferAmount').value = '';
+                    document.getElementById('form-note').value = '';
+                    document.getElementById('form-credit-card').value = '';
+                    resetCreditCardFee();
+                    if (payload.cardAction) renderRecordCreditCards(window.PAWSettings?.peek());
 
+                    showCustomAlert("✅", "記帳成功", "是不是錢又飛走了齁！", () => {
                         // ★ 關鍵修正 2：返回首頁並立即重新拉取最新的雲端試算表更新數值
                         switchPage('page-home');
                     });
@@ -2136,42 +2177,30 @@
                 document.getElementById('btn-general').classList.remove('active');
                 document.getElementById('form-billPeriod').value = '';
                 document.getElementById('form-credit-card').value = '';
+                resetCreditCardFee();
             }
 
             // 呼叫原本的隱藏/顯示邏輯
             updateFormVisibility();
         }
         function setIEType(type) {
-            // 更新隱藏的值
-            document.getElementById('form-incomeExpenseType').value = type;
+            const action = CREDIT_CARD_ACTIONS.includes(type) ? type : '';
+            const actionInput = document.getElementById('form-cardAction');
+            if (actionInput.value !== action) resetCreditCardFee();
+            actionInput.value = action;
+            document.getElementById('form-incomeExpenseType').value = action ? '信用卡' : type;
 
-            // 先移除所有按鈕的 active 狀態
-            document.getElementById('btn-ie-expense').classList.remove('active');
-            document.getElementById('btn-ie-income').classList.remove('active');
-            document.getElementById('btn-ie-repay').classList.remove('active');
-            document.getElementById('btn-ie-credit').classList.remove('active');
+            document.querySelectorAll('[data-record-type]').forEach(button => {
+                const selected = button.dataset.recordType === type;
+                button.classList.toggle('active', selected);
+                button.setAttribute('aria-pressed', String(selected));
+            });
 
-            // 根據選取的類型加上 active 狀態
-            if (type === '支出') {
-                document.getElementById('btn-ie-expense').classList.add('active');
-            } else if (type === '收入') {
-                document.getElementById('btn-ie-income').classList.add('active');
-            } else if (type === '還款收入') {
-                document.getElementById('btn-ie-repay').classList.add('active');
-            } else if (type === '信用卡') {
-                document.getElementById('btn-ie-credit').classList.add('active');
-            }
-
-            if (type !== '信用卡') {
-                document.getElementById('form-cardAction').value = '';
-                document.getElementById('form-billPeriod').value = '';
+            if (action) renderRecordCreditCards(window.PAWSettings?.peek(), walletOptionsState === 'error');
+            else {
                 document.getElementById('form-credit-card').value = '';
-                setPaymentTypeOptions(false);
-                restrictCategoryToBudgetCategories();
+                configureCreditCardAction();
             }
-
-            // 呼叫原本的隱藏/顯示邏輯，讓下方欄位自動變化
-            updateFormVisibility();
         }
         // ================= 橫放背景投影模式 =================
         const LANDSCAPE_SLIDE_DURATION = 8000;
@@ -2399,7 +2428,7 @@
                 select.disabled = !available;
             });
             const inCreditMode = document.getElementById('form-incomeExpenseType').value === '信用卡';
-            if (inCreditMode) configureCreditCardAction();
+            if (inCreditMode) renderRecordCreditCards(window.PAWSettings?.peek(), walletOptionsState === 'error');
             else setPaymentTypeOptions(false);
             document.getElementById('wallet-options-status').textContent = walletOptionsState === 'loading'
                 ? '正在同步「我的錢包」…'
@@ -2455,7 +2484,7 @@
             let required;
             if (document.getElementById('form-transactionType').value === '帳戶互轉') {
                 required = ['form-transferOut', 'form-transferIn'];
-            } else if (mode === '信用卡' && ['正卡刷卡', '副卡刷卡'].includes(action)) {
+            } else if (mode === '信用卡' && action === '刷卡') {
                 return true; // 刷卡本身不動用錢包，沿用既有固定支付類型。
             } else if (mode === '信用卡' && !action) {
                 return true; // 交由原有信用卡動作檢查提示。
@@ -2464,7 +2493,7 @@
                     ? ['form-incomeAccount'] : ['form-paymentType'];
             }
             if (walletOptionsState !== 'ready') {
-                alert('請先完成錢包清單讀取；若讀取失敗，請按「重新讀取錢包」。');
+                alert('請先完成錢包清單讀取；若讀取失敗，請按「更新錢包與信用卡」。');
                 return false;
             }
             const names = getWalletOptionNames();
@@ -2652,7 +2681,7 @@
                     const state = await getPersonalPushState(OneSignal);
                     updatePushUI(state.enabled);
                     checkbox.disabled = state.isCardholder;
-                    if (state.isCardholder) statusText.innerText = '附卡裝置：不接收個人提醒';
+                    if (state.isCardholder) statusText.innerText = '副卡裝置：不接收個人提醒';
                 } catch (error) {
                     updatePushUI(false);
                     statusText.innerText = '無法讀取個人提醒設定，請重新開啟';
@@ -2693,18 +2722,18 @@
                     const state = await getPersonalPushState(OneSignal);
                     if (isChecked) {
                         if (state.isCardholder) {
-                            throw new Error('這個瀏覽器已登記為附卡裝置，不接收私人提醒。請在自己的其他手機或獨立瀏覽器開啟個人提醒。');
+                            throw new Error('這個瀏覽器已登記為副卡裝置。請在自己的其他手機或獨立瀏覽器開啟個人提醒。');
                         }
                         await OneSignal.User.PushSubscription.optIn();
                         if (!OneSignal.User.PushSubscription.optedIn) throw new Error('尚未取得通知權限，請允許瀏覽器通知後再試');
-                        // 再檢查一次，避免等候權限期間另一分頁切換成附卡身分。
-                        if ((await getPersonalPushState(OneSignal)).isCardholder) throw new Error('此瀏覽器已切換為附卡裝置，已停止開啟個人提醒');
+                        // 再檢查一次，避免等候權限期間另一分頁切換成副卡身分。
+                        if ((await getPersonalPushState(OneSignal)).isCardholder) throw new Error('此瀏覽器已切換為副卡裝置，已停止開啟個人提醒');
                         const result=await PAWDevicePush.set(OneSignal,'personal',true);
                         PAWDevicePush.showDevice(result,document.getElementById('push-status-text'));
                         showCustomAlert('✅', result.approved?'個人提醒已開啟':'裝置已送出登錄', result.approved?'只向此核准裝置發送個人提醒。':'請將裝置編號交給管理者，核准後才會收到私人提醒。');
                     } else {
                         await PAWDevicePush.set(OneSignal,'personal',false);
-                        showCustomAlert('🔕', '個人提醒已關閉', '不會影響附卡繳費提醒。');
+                        showCustomAlert('🔕', '個人提醒已關閉', '副卡繳費提醒可在副卡明細頁管理。');
                     }
                 } catch (error) {
                     updatePushUI(false);
@@ -3745,6 +3774,7 @@
                 ['副卡本期已收款', stats.secondaryReceived],
                 ['副卡累計待收', stats.secondaryOutstanding],
                 ['本期已繳給銀行', stats.bankPaid],
+                ['本期繳費手續費', stats.bankFee],
                 ['本期待繳金額', stats.bankOutstanding]
             ];
 
@@ -4020,32 +4050,9 @@
         }
 
         function executeDeleteRecord(id) {
-            showConfirmModal("確認刪除該筆資料？", "刪除後報表將自動重算，且無法復原喔！", async () => {
-                showCustomAlert("⏳", "處理中", "正在幫您竄改中，嚴請肅靜！");
-                const API_URL = PAWConfig.bootstrapUrl;
-                try {
-                    const response = await PAWConfig.fetch(API_URL, { method: "POST", body: JSON.stringify({ action: "deleteRecord", id: id }) });
-                    const result = await response.json();
-                    if (result.success) {
-                        isReportDataDirty = true;
-                        showCustomAlert("✅", "刪除成功", "散了吧都走散了！", () => { loadRawData(); });
-                    } else {
-                        showCustomAlert("❌", "刪除失敗", result.message);
-                    }
-                } catch (error) { showCustomAlert("❌", "連線錯誤", error.message); }
-            });
-        }
-
-        function changeRawDataPage(delta) {
-            currentRawDataPage += delta;
-            renderRawDataHTML();
-            // 切換頁面時，自動幫使用者平滑捲動回手機框架最上方，操作最流暢
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-        // 4. 呼叫刪除 API
-        function executeDeleteRecord(id) {
-            // 呼叫雙按鈕的 Modal
-            showConfirmModal("確認刪除該筆資料？", "刪除後報表將自動重算，且無法復原喔！", async () => {
+            const hasFee = cachedRawData.some(row => row[0] === id + '-fee');
+            const message = hasFee ? '此筆繳費與手續費將一起刪除，報表會重新計算。' : '刪除後報表將重新計算。';
+            showConfirmModal("確認刪除該筆資料？", message, async () => {
 
                 showCustomAlert("⏳", "處理中", "正在幫您竄改中，嚴請肅靜！");
                 const API_URL = PAWConfig.bootstrapUrl;

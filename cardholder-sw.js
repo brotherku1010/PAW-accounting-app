@@ -1,4 +1,4 @@
-const CACHE_NAME = 'paw-cardholder-v9';
+const CACHE_NAME = 'paw-cardholder-v10';
 const APP_SHELL = [
   './cardholder.html',
   './app-config.js',
